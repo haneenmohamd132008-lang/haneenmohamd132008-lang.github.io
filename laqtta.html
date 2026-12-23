@@ -3282,22 +3282,29 @@ async function dlAll(){
 
 /* ================= رفع الضيوف ================= */
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
-function canvasBlob(cv){return new Promise(function(res){cv.toBlob(function(b){res(b)},'image/jpeg',0.85)})}
+/* حدود الجودة والحجم — كل الأرقام في مكان واحد */
+var PHOTO_MAX_SIDE=2400;      /* أطول ضلع في الصورة بعد الضغط */
+var JPEG_QUALITY=0.92;        /* جودة JPEG */
+var MAX_PHOTO_BYTES=26214400; /* 25 ميجا — أقصى حجم للصورة بعد الضغط */
+var MAX_VIDEO_MB=50;          /* أقصى حجم للفيديو بالميجا */
+var MAX_VIDEO_BYTES=MAX_VIDEO_MB*1024*1024;
+function canvasBlob(cv){return new Promise(function(res){cv.toBlob(function(b){res(b)},'image/jpeg',JPEG_QUALITY)})}
 function compress(file){
   return new Promise(function(res,rej){
     var img=new Image(),fr=new FileReader();
     fr.onload=function(){img.onload=function(){
-      var m=Math.max(img.width,img.height),k=Math.min(1,1600/m),c=document.createElement('canvas');
+      var m=Math.max(img.width,img.height),k=Math.min(1,PHOTO_MAX_SIDE/m),c=document.createElement('canvas');
       c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
       c.getContext('2d').drawImage(img,0,0,c.width,c.height);
-      c.toBlob(function(b){if(b){res(b)}else{rej(new Error('encode'))}},'image/jpeg',0.85)};
+      c.toBlob(function(b){if(b){res(b)}else{rej(new Error('encode'))}},'image/jpeg',JPEG_QUALITY)};
       img.onerror=function(){rej(new Error('decode'))};
       img.src=fr.result};
     fr.onerror=function(){rej(new Error('read'))};
     fr.readAsDataURL(file)})}
 async function uploadPhoto(ev,blob,who,kind){
   if(!sb||!ev||!ev.code){var e0=new Error('offline');e0.code='offline';throw e0}
-  if(blob.size>26214400){var e1=new Error('too_big');e1.code='too_big';throw e1}
+  var over=(kind==='video')?(blob.size>MAX_VIDEO_BYTES):(blob.size>MAX_PHOTO_BYTES);
+  if(over){var e1=new Error(kind==='video'?'video_big':'too_big');e1.code=kind==='video'?'video_big':'too_big';throw e1}
   var ext=kind==='video'?((blob.type&&blob.type.indexOf('mp4')>=0)?'mp4':'webm'):'jpg';
   var path=ev.code+'/'+uid()+'.'+ext;
   var up=await sb.storage.from('photos').upload(path,blob,{contentType:blob.type||(kind==='video'?'video/mp4':'image/jpeg'),upsert:false});
@@ -3314,7 +3321,8 @@ function upErrMsg(err){
   var c=(err&&(err.code||err.message))||'';
   if(c==='limit'){return 'وصلنا لحد الصور في الباقة دي. الصور اللي اترفعت محفوظة.'}
   if(c==='closed'){return 'الألبوم مش مفتوح دلوقتي.'}
-  if(c==='too_big'||/exceeded the maximum allowed size|too large|Payload too large/i.test(c)){return 'الملف أكبر من 25 ميجا. جرّبي صورة أو فيديو أقصر.'}
+  if(c==='video_big'){return 'الفيديو أكبر من '+MAX_VIDEO_MB+' ميجا. جرّبي فيديو أقصر.'}
+  if(c==='too_big'||/exceeded the maximum allowed size|too large|Payload too large/i.test(c)){return 'الملف أكبر من '+(MAX_PHOTO_BYTES/1048576)+' ميجا. جرّبي صورة أو فيديو أقصر.'}
   if(c==='offline'){return 'الموقع لسه مش موصول بالسيرفر.'}
   return 'الرفع ماحصلش. جرّبي تاني.'
 }
@@ -3333,7 +3341,7 @@ async function refreshCur(){
 }
 async function shootCam(){
   var v=$('#camV');if(!v||!v.videoWidth){camMsg('الكاميرا لسه بتجهز. جرّبي تاني بعد لحظة.');return}
-  var w=v.videoWidth,h=v.videoHeight,k=Math.min(1,1600/Math.max(w,h));
+  var w=v.videoWidth,h=v.videoHeight,k=Math.min(1,PHOTO_MAX_SIDE/Math.max(w,h));
   var c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);
   var cx=c.getContext('2d');
   if(camFacing==='user'){cx.translate(c.width,0);cx.scale(-1,1)}
@@ -3359,7 +3367,7 @@ async function addFiles(files){
   for(var i=0;i<list.length;i++){
     var f=list[i];
     try{
-      if(f.type.indexOf('video')===0){await uploadPhoto(cur,f,who,'video')}
+      if(f.type.indexOf('video')===0){if(f.size>MAX_VIDEO_BYTES){var eb=new Error('video_big');eb.code='video_big';throw eb}await uploadPhoto(cur,f,who,'video')}
       else{var blob=await compress(f);await uploadPhoto(cur,blob,who,'image')}
       ok++;
       await refreshCur();render();renderGuest();
