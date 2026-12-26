@@ -3689,6 +3689,7 @@ async function loadAdmInfo(){
 function applyAdmUI(){
   var tabs=$('#admTabs');
   if(tabs){[].forEach.call(tabs.querySelectorAll('[data-tab]'),function(b){b.hidden=!can(b.getAttribute('data-tab'))})}
+  var mb=$('#admTabs [data-tab="members"]');if(mb){mb.hidden=!can('admins')}
   var st=$('#admStats');if(st&&!can('stats')){st.hidden=true}
   var ob=$('#admOwnBox');if(ob){ob.hidden=!(MYADM.ok&&MYADM.owner&&MYADM.needs)}
   var nb=$('#nuBox');if(nb){nb.hidden=!isOwner()}
@@ -3988,12 +3989,12 @@ function memEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){re
 function memIntl(ph){var d=normPhone(ph);if(!d){return ''}if(d.length===11&&d.charAt(0)==='0'){d='20'+d.slice(1)}return d}
 async function loadMembers(){
   ADMMEM=[];
-  if(!sb||!can('members')){return}
+  if(!sb||!can('admins')){return}
   try{var r=await sb.rpc('admin_members');if(!r.error&&r.data){ADMMEM=r.data||[]}}catch(e){}
 }
 function renderMembers(){
   var box=$('#admMembers'),cnt=$('#memCount');if(!box){return}
-  if(!can('members')){box.innerHTML='<p class="adm-meta">مفيش صلاحية للقسم ده.</p>';if(cnt){cnt.textContent=''}return}
+  if(!can('admins')){box.innerHTML='<p class="adm-meta">مفيش صلاحية للقسم ده.</p>';if(cnt){cnt.textContent=''}return}
   var l=(ADMMEM||[]).slice().sort(function(x,y){return String(y.created_at||'').localeCompare(String(x.created_at||''))});
   if(cnt){cnt.textContent=l.length?('المسجلين: '+ar(l.length)+' حساب'):''}
   if(!l.length){box.innerHTML='<p class="adm-meta">مفيش حسابات مسجلة لسه.</p>';return}
