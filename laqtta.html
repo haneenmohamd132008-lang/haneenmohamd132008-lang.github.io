@@ -3606,7 +3606,7 @@ function camTryPlay(v,gen){var p=null;try{p=v.play()}catch(e){p=null}
 if(p&&p.catch){p.catch(function(){setTimeout(function(){if(gen!==camGen){return}
 try{var q=v.play();if(q&&q.catch){q.catch(function(){})}}catch(e){}},450)})}}
 function camPoll(gen){if(gen!==camGen){return}
-if(camReady()){camMsg('');return}
+if(camReady()){camMsg('');camPickBtn(false);return}
 camPollT=setTimeout(function(){camPoll(gen)},300)}
 function camCands(step){if(step===0){return {video:{facingMode:{ideal:camFacing},width:{ideal:1280},height:{ideal:1280}},audio:false}}
 if(step===1){return {video:{facingMode:camFacing},audio:false}}
@@ -3630,7 +3630,7 @@ v.srcObject=s;
 camMirror();
 var tr=s.getVideoTracks&&s.getVideoTracks()[0];
 if(tr){tr.onmute=function(){if(gen===camGen){camMsg('الكاميرا اتقفلت من الجهاز. جرّب تصوير تاني أو صوّر من كاميرا الموبايل.')}}}
-v.onloadedmetadata=function(){if(gen===camGen&&camReady()){camMsg('')}};
+v.onloadedmetadata=function(){if(gen===camGen&&camReady()){camMsg('');camPickBtn(false)}};
 camTryPlay(v,gen);camPoll(gen);
 },function(e){
 if(gen!==camGen){return}
