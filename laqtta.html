@@ -1,4 +1,5 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><!-- ============================================================
+<!doctype html><html lang="ar" dir="rtl"><head>
+<!-- build: qr-guest-1 --><meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1"><meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><!-- ============================================================
      إعدادات سوبابيز — عدّلي السطرين دول وبس
      Project URL و anon public key من: Supabase → Settings → API
      ============================================================ -->
@@ -4160,10 +4161,52 @@ function cfgBanner(){
   d.textContent='الصفحة لسه مش موصولة بسوبابيز. حط رابط المشروع والمفتاح في أول الملف (LAQTTA_CONFIG).';
   document.body.appendChild(d);
 }
+
+/* ---------- كود الكارت: بنقراه من اللينك بأي شكل وصل بيه (ترتيب مختلف، باراميترات ناقصة، أو في الهاش) ---------- */
+function qrCode(){
+  function pick(q){
+    if(!q){return ''}
+    q=String(q).replace(/&amp;/g,'&');
+    if(q.charAt(0)==='?'||q.charAt(0)==='#'){q=q.slice(1)}
+    var p=null;
+    try{p=new URLSearchParams(q)}catch(e){p=null}
+    if(p){
+      var keys=['e','code','event','ev'];
+      for(var i=0;i<keys.length;i++){
+        var t=(p.get(keys[i])||'').trim();
+        if(t){return t}
+      }
+    }
+    var m=q.match(/(?:^|&)([A-Za-z0-9]{4,12})(?:&|$)/);
+    return m?m[1]:''
+  }
+  function hashParams(){return /^#(\?|!|\/|[^#]*=)/.test(location.hash)}
+  var c=pick(location.search);
+  if(!c){try{c=pick(decodeURIComponent(location.search))}catch(e){}}
+  if(!c&&hashParams()){c=pick(location.hash)}
+  if(!c&&hashParams()){try{c=pick(decodeURIComponent(location.hash))}catch(e){}}
+  return (c||'').trim()
+}
+/* ---------- شاشة رسالة للضيف: تفضل على صفحة الضيف، مش على الصفحة الرئيسية ---------- */
+function guestNotice(title,sub,msg){
+  cur=null;
+  var n=$('#gpName'),s=$('#gpSub'),u=$('#gpUser'),b=$('.gp-btns'),g=$('#gpGal'),gs=$('#gpState'),pk=$('#gpPickBar');
+  if(n){n.textContent=title||'لقطة'}
+  if(s){s.textContent=sub||''}
+  if(u){u.hidden=true}
+  if(b){b.style.display='none'}
+  if(g){g.innerHTML=''}
+  if(pk){pk.hidden=true}
+  if(gs){gs.hidden=false;gs.textContent=msg||''}
+  var nt=document.querySelector('#gp .gp-note');if(nt){nt.hidden=true}
+  var gp=$('#gp');if(gp){gp.classList.add('on')}
+}
 async function openGuestByCode(code){
-  if(!sb){return}
-  var r=await sb.rpc('guest_album',{p_code:code,p_device:devToken()});
-  if(r.error||!r.data||!r.data.found){toast('مفيش مناسبة بالكود ده.');return}
+  if(!sb){guestNotice('لقطة','', 'الصفحة مش موصولة بالسيرفر دلوقتي. اقفل الصفحة وافتحها تاني.');return}
+  var r=null;
+  try{r=await sb.rpc('guest_album',{p_code:code,p_device:devToken()})}catch(e){r=null}
+  if(!r||r.error){guestNotice('لقطة','','مش قادرين نوصل للسيرفر دلوقتي. اتأكد من النت وجرّب تاني.');return}
+  if(!r.data||!r.data.found){guestNotice('الكود مش موجود','','مفيش مناسبة بالكود «'+code+'». اتأكد إنك مسحت الكارت صح، أو اسأل صاحبة المناسبة تبعتلك اللينك.');return}
   var d=r.data,e=d.event||{};
   var ev={id:null,code:e.code,name:e.name,date:e.date,pkg:e.pkg,occ:e.occasion||'',price:0,
     limit:e.photo_limit||0,state:e.state,reason:e.reason,
@@ -4172,7 +4215,7 @@ async function openGuestByCode(code){
   var urls=await signPaths((d.photos||[]).map(function(p){return p.path}));
   ev.shots=shotsFromRows((d.photos||[]).map(function(p){return {id:p.id,storage_path:p.path,uploader_name:p.who,kind:p.kind,mine:p.mine}}),urls);
   cur=ev;
-  if(liveOK(ev)&&!canOpen(ev)){albGuest=true;openAlbumForCur(ev)}else{guest()}
+  if(liveOK(ev)&&canOpen(ev)){openAlbumForCur(ev)}else{guest()}
 }
 async function loadPackages(){
   if(!sb){return}
@@ -4203,7 +4246,7 @@ async function boot(){
   if(ME){try{await loadMine()}catch(e){}}
   loadSiteSettings();
   render();paintLoginLink();
-  var code=(new URLSearchParams(location.search).get('e')||'').trim();
+  var code=qrCode();
   if(code){await openGuestByCode(code)}
   else{var m=myEvent();if(m){cur=m;paintAcct()}}
   routeAdm();
